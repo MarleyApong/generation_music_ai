@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Générateur de Musique Africaine</title>
+    <link
+      rel="stylesheet"
+      href="{{ url_for('static', filename='css/style.css') }}"
+    />
+  </head>
+  <body>
+    <h1>🎵 Générateur de Musique Traditionnelle Africaine</h1>
+
+    <div class="section">
+      <h2>1. Upload des fichiers audio</h2>
+      <p>
+        Téléchargez vos fichiers audio (WAV/MP3) pour extraire les patterns
+        rythmiques.
+      </p>
+      <form id="uploadForm" enctype="multipart/form-data">
+        <div class="form-group">
+          <label for="audioFiles">Sélectionnez les fichiers audio:</label>
+          <input
+            type="file"
+            id="audioFiles"
+            name="file"
+            multiple
+            accept=".wav,.mp3"
+          />
+        </div>
+        <button type="submit">Uploader les fichiers</button>
+      </form>
+      <div id="uploadStatus" class="status hidden"></div>
+    </div>
+
+    <div class="section">
+      <h2>2. Prétraitement des données</h2>
+      <p>Extrayez les patterns rythmiques des fichiers audio uploadés.</p>
+      <button id="preprocessBtn">Lancer le prétraitement</button>
+      <div id="preprocessStatus" class="status hidden"></div>
+    </div>
+
+    <div class="training-section section">
+      <h2>3. Entraînement du modèle</h2>
+      <p>Entraînez le modèle IA sur les données préparées.</p>
+      <div class="form-group">
+        <label for="epochs">Nombre d'epochs:</label>
+        <input type="number" id="epochs" value="100" min="10" max="1000" />
+      </div>
+      <button id="trainBtn">Lancer l'entraînement</button>
+
+      <div id="trainingProgress" class="hidden">
+        <h3>Progression de l'entraînement</h3>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progressFill"></div>
+        </div>
+        <p id="progressText">Epoch 0 sur 100</p>
+      </div>
+      <div id="trainStatus" class="status hidden"></div>
+    </div>
+
+    <div class="epoch-explanation">
+      <h4>📚 Qu'est-ce qu'une epoch?</h4>
+      <p>
+        Une <strong>epoch</strong> représente un passage complet de l'ensemble
+        des données d'entraînement through le modèle.
+      </p>
+      <p>
+        • <strong>Plus d'epochs</strong> = Meilleure précision (mais risque de
+        surapprentissage)
+      </p>
+      <p>
+        • <strong>Moins d'epochs</strong> = Entraînement plus rapide (mais
+        risque de sous-apprentissage)
+      </p>
+      <p>
+        La courbe de <strong>perte (loss)</strong> montre comment l'erreur du
+        modèle diminue avec le temps.
+      </p>
+      <p>
+        Le <strong>MAE (Mean Absolute Error)</strong> mesure l'écart moyen entre
+        les prédictions et les valeurs réelles.
+      </p>
+    </div>
+
+    <div class="section">
+      <h2>4. Résultats de l'entraînement</h2>
+      <p>Visualisez les performances du modèle lors du dernier entraînement.</p>
+
+      {% if training_history %}
+      <div id="trainingResults">
+        <h3>Courbes d'apprentissage</h3>
+        <div class="form-group">
+          <label
+            >Dernier entraînement: {{ training_history.timestamp[:19] }}</label
+          >
+        </div>
+        <div class="form-group">
+          <label>Nombre d'epochs: {{ training_history.epochs }}</label>
+        </div>
+        <div id="trainingChartContainer">
+          <img
+            src="{{ url_for('static', filename='images/training_history.png') }}?v={{ training_history.timestamp }}"
+            alt="Courbes d'apprentissage"
+            class="training-chart"
+          />
+        </div>
+        <button onclick="refreshTrainingChart()" class="refresh-btn">
+          🔄 Actualiser le graphique
+        </button>
+      </div>
+      {% else %}
+      <p>
+        Aucun historique d'entraînement disponible. Veuillez d'abord entraîner
+        un modèle.
+      </p>
+      {% endif %}
+    </div>
+
+    <div class="section">
+      <h2>5. Génération de musique</h2>
+      <p>Générez de nouvelles séquences musicales avec le modèle entraîné.</p>
+
+      {% if available_models %}
+      <div class="form-group">
+        <label for="modelSelect">Modèle à utiliser:</label>
+        <select id="modelSelect">
+          {% for model in available_models %}
+          <option value="{{ model }}">{{ model }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+
+      <div class="form-group">
+        <label for="length">Longueur de la séquence:</label>
+        <input type="number" id="length" value="128" min="16" max="512" />
+      </div>
+      <div class="form-group">
+        <label for="creativity">Niveau de créativité (0-1):</label>
+        <input
+          type="range"
+          id="creativity"
+          min="0"
+          max="1"
+          step="0.1"
+          value="0.7"
+        />
+        <span id="creativityValue">0.7</span>
+      </div>
+      <div class="form-group">
+        <label for="tempo">Tempo (BPM):</label>
+        <input type="number" id="tempo" value="120" min="60" max="200" />
+      </div>
+      <button id="generateBtn" {% if not model_loaded %}disabled{% endif %}>
+        Générer de la musique
+      </button>
+      <div id="generateStatus" class="status hidden"></div>
+
+      <div id="audioResult" class="hidden">
+        <h3>Résultat de la génération</h3>
+        <audio controls class="audio-player" id="generatedAudio"></audio>
+        <br />
+        <a id="downloadLink" href="#" download>Télécharger le fichier audio</a>
+      </div>
+    </div>
+
+    <div
+      id="appData"
+      data-training-history="{{ training_history | tojson | safe if training_history else '{}' }}"
+      data-model-loaded="{{ 'true' if model_loaded else 'false' }}"
+      style="display: none"
+    ></div>
+
+    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  </body>
+</html>
